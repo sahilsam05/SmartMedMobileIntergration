@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.smartmedmobileapplication.R
 import com.example.smartmedmobileapplication.SmartMedApplication
 import com.example.smartmedmobileapplication.data.SmartMedRepository
+import com.example.smartmedmobileapplication.data.UserPreferencesRepository
 import com.example.smartmedmobileapplication.model.Alert
 import com.example.smartmedmobileapplication.model.Reading
 import kotlinx.coroutines.Job
@@ -56,7 +57,8 @@ sealed interface MonitorUiState {
 
 class LiveMonitorViewModel(
     private val networkRepository: SmartMedRepository,
-    private val demoRepository: SmartMedRepository
+    private val demoRepository: SmartMedRepository,
+    val userPreferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
     var loginUiState by mutableStateOf(LoginUiState())
@@ -64,6 +66,14 @@ class LiveMonitorViewModel(
 
     var monitorUiState: MonitorUiState by mutableStateOf(MonitorUiState.Loading)
         private set
+
+    val isFahrenheit = userPreferencesRepository.isFahrenheit
+
+    fun toggleTemperatureUnit(useFahrenheit: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setTemperatureUnit(useFahrenheit)
+        }
+    }
 
     // Switches to demoRepository when the user picks demo mode
     private var repository: SmartMedRepository = networkRepository
@@ -185,7 +195,8 @@ class LiveMonitorViewModel(
                 val application = (this[APPLICATION_KEY] as SmartMedApplication)
                 LiveMonitorViewModel(
                     networkRepository = application.container.smartMedRepository,
-                    demoRepository = application.container.demoRepository
+                    demoRepository = application.container.demoRepository,
+                    userPreferencesRepository = application.container.userPreferencesRepository
                 )
             }
         }

@@ -16,11 +16,13 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -36,6 +38,7 @@ import com.example.smartmedmobileapplication.live.LiveMonitorViewModel
 import com.example.smartmedmobileapplication.readings.ReadingDetailScreen
 import com.example.smartmedmobileapplication.readings.ReadingsListScreen
 import com.example.smartmedmobileapplication.readings.ReadingsScaffold
+import com.example.smartmedmobileapplication.ui.theme.SmartMedMobileApplicationTheme
 
 private const val TAG = "SmartMedApp"
 private const val READING_ID_ARG = "readingId"
@@ -61,6 +64,7 @@ fun SmartMedApp(
 ) {
     // Created here (not inside the Live tab) so you stay signed in when switching tabs
     val liveMonitorViewModel: LiveMonitorViewModel = viewModel(factory = LiveMonitorViewModel.Factory)
+    val isFahrenheit by liveMonitorViewModel.isFahrenheit.collectAsState(initial = false)
     val datasource = remember { Datasource() }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -99,12 +103,17 @@ fun SmartMedApp(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
         ) {
-            // Your friend's screens
+            // Dashboard & Monitoring Screens
             composable(route = SmartMedTab.Dashboard.route) {
-                DashboardScreen()
+                DashboardScreen(
+                    isFahrenheit = isFahrenheit,
+                    onUnitToggle = liveMonitorViewModel::toggleTemperatureUnit
+                )
             }
             composable(route = SmartMedTab.Monitoring.route) {
-                MonitoringScreen()
+                MonitoringScreen(
+                    isFahrenheit = isFahrenheit
+                )
             }
 
             // Readings list -> detail (mock data)
@@ -121,6 +130,7 @@ fun SmartMedApp(
                             Log.d(TAG, "Reading ${reading.id} clicked, navigating to detail")
                             navController.navigate("$READING_DETAIL_ROUTE/${reading.id}")
                         },
+                        isFahrenheit = isFahrenheit,
                         modifier = contentModifier
                     )
                 }
@@ -140,6 +150,7 @@ fun SmartMedApp(
                     ReadingDetailScreen(
                         reading = reading,
                         sensor = reading?.let { datasource.getSensor(it.sensorId) },
+                        isFahrenheit = isFahrenheit,
                         modifier = contentModifier
                     )
                 }
@@ -153,5 +164,27 @@ fun SmartMedApp(
                 )
             }
         }
+    }
+}
+
+// ---------- Previews ----------
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun SmartMedAppPreview() {
+    SmartMedMobileApplicationTheme {
+        SmartMedApp()
+    }
+}
+
+@Preview(
+    name = "App Tablet / Landscape",
+    device = "spec:width=1280dp,height=800dp,dpi=240",
+    showBackground = true
+)
+@Composable
+fun SmartMedAppLandscapePreview() {
+    SmartMedMobileApplicationTheme {
+        SmartMedApp()
     }
 }

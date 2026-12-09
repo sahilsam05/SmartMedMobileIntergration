@@ -1,6 +1,8 @@
 package com.example.smartmedmobileapplication.data
 
+import android.content.Context
 import android.util.Log
+import com.example.smartmedmobileapplication.data.local.SmartMedDatabase
 import com.example.smartmedmobileapplication.network.SmartMedApiService
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,14 +27,22 @@ const val BASE_URL = "http://10.0.2.2:8000/"
 interface AppContainer {
     val smartMedRepository: SmartMedRepository
     val demoRepository: SmartMedRepository
+    val userPreferencesRepository: UserPreferencesRepository
 }
 
-class DefaultAppContainer : AppContainer {
+class DefaultAppContainer(private val context: Context) : AppContainer {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    override val userPreferencesRepository: UserPreferencesRepository by lazy {
+        UserPreferencesRepository(context)
+    }
+
+    private val database: SmartMedDatabase by lazy {
+        SmartMedDatabase.getDatabase(context)
+    }
+
     // Logs every HTTP request/response to Logcat under the tag "SmartMedHttp".
-    // BASIC shows the URL, status code and time. (BODY would also print the login token.)
     private val loggingInterceptor = HttpLoggingInterceptor { message ->
         Log.d("SmartMedHttp", message)
     }.apply {
@@ -56,7 +66,10 @@ class DefaultAppContainer : AppContainer {
     }
 
     override val smartMedRepository: SmartMedRepository by lazy {
-        NetworkSmartMedRepository(retrofitService)
+        OfflineFirstSmartMedRepository(
+            networkRepository = NetworkSmartMedRepository(retrofitService),
+            readingDao = database.readingDao()
+        )
     }
 
     override val demoRepository: SmartMedRepository by lazy {

@@ -20,8 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.smartmedmobileapplication.R
+import com.example.smartmedmobileapplication.ui.theme.SmartMedMobileApplicationTheme
 
 /**
  * The "Live" tab: sign in, then show live data from the SmartMed server.
@@ -104,5 +106,15 @@ fun DemoBadge(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
+    }
+}
+
+// ---------- Previews ----------
+
+@Preview(showBackground = true)
+@Composable
+fun DemoBadgePreview() {
+    SmartMedMobileApplicationTheme {
+        DemoBadge()
     }
 }

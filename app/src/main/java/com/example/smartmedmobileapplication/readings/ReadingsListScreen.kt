@@ -41,6 +41,8 @@ import com.example.smartmedmobileapplication.model.status
 import com.example.smartmedmobileapplication.ui.theme.SmartMedMobileApplicationTheme
 import com.example.smartmedmobileapplication.ui.theme.color
 
+import com.example.smartmedmobileapplication.data.UserPreferencesRepository
+
 /**
  * Scrollable list of readings (LazyColumn of Cards, like the Affirmations codelab),
  * with a summary card at the top.
@@ -50,6 +52,7 @@ fun ReadingsListScreen(
     readings: List<Reading>,
     sensors: List<Sensor>,
     onReadingClick: (Reading) -> Unit,
+    isFahrenheit: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -58,13 +61,14 @@ fun ReadingsListScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            SummaryCard(readings = readings, modifier = Modifier.padding(bottom = 8.dp))
+            SummaryCard(readings = readings, isFahrenheit = isFahrenheit, modifier = Modifier.padding(bottom = 8.dp))
         }
         items(readings, key = { it.id }) { reading ->
             ReadingCard(
                 reading = reading,
                 sensorName = sensors.find { it.id == reading.sensorId }?.name
                     ?: stringResource(R.string.unknown_sensor),
+                isFahrenheit = isFahrenheit,
                 onClick = { onReadingClick(reading) }
             )
         }
@@ -72,9 +76,10 @@ fun ReadingsListScreen(
 }
 
 @Composable
-fun SummaryCard(readings: List<Reading>, modifier: Modifier = Modifier) {
+fun SummaryCard(readings: List<Reading>, isFahrenheit: Boolean = false, modifier: Modifier = Modifier) {
     val average = if (readings.isEmpty()) 0.0 else readings.map { it.temperature }.average()
     val outOfRange = readings.count { it.status() != TemperatureStatus.SAFE }
+    val avgText = UserPreferencesRepository.formatTemperature(average, isFahrenheit)
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -95,7 +100,7 @@ fun SummaryCard(readings: List<Reading>, modifier: Modifier = Modifier) {
                 SummaryStat(label = stringResource(R.string.summary_total), value = readings.size.toString())
                 SummaryStat(
                     label = stringResource(R.string.summary_average),
-                    value = stringResource(R.string.temperature_value, average)
+                    value = avgText
                 )
                 SummaryStat(label = stringResource(R.string.summary_out_of_range), value = outOfRange.toString())
             }
@@ -119,9 +124,11 @@ fun ReadingCard(
     reading: Reading,
     sensorName: String,
     onClick: () -> Unit,
+    isFahrenheit: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val status = reading.status()
+    val tempText = UserPreferencesRepository.formatTemperature(reading.temperature, isFahrenheit)
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -135,7 +142,7 @@ fun ReadingCard(
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.temperature_value, reading.temperature),
+                    text = tempText,
                     style = MaterialTheme.typography.titleLarge
                 )
                 Text(
@@ -218,5 +225,19 @@ fun ReadingsListScreenDarkPreview() {
                 onReadingClick = {}
             )
         }
+    }
+}
+
+@Preview(name = "Readings List Fahrenheit", showBackground = true)
+@Composable
+fun ReadingsListScreenFahrenheitPreview() {
+    val datasource = Datasource()
+    SmartMedMobileApplicationTheme {
+        ReadingsListScreen(
+            readings = datasource.loadReadings(),
+            sensors = datasource.loadSensors(),
+            isFahrenheit = true,
+            onReadingClick = {}
+        )
     }
 }

@@ -38,8 +38,13 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         UserPreferencesRepository(context)
     }
 
-    private val database: SmartMedDatabase by lazy {
-        SmartMedDatabase.getDatabase(context)
+    private val database: SmartMedDatabase? by lazy {
+        try {
+            SmartMedDatabase.getDatabase(context)
+        } catch (e: Exception) {
+            Log.e("DefaultAppContainer", "Room database initialization failed", e)
+            null
+        }
     }
 
     // Logs every HTTP request/response to Logcat under the tag "SmartMedHttp".
@@ -68,7 +73,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val smartMedRepository: SmartMedRepository by lazy {
         OfflineFirstSmartMedRepository(
             networkRepository = NetworkSmartMedRepository(retrofitService),
-            readingDao = database.readingDao()
+            readingDao = try { database?.readingDao() } catch (e: Exception) { null }
         )
     }
 

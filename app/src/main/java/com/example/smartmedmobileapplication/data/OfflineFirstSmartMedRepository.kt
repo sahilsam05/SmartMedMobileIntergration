@@ -15,7 +15,7 @@ private const val TAG = "OfflineFirstRepo"
  */
 class OfflineFirstSmartMedRepository(
     private val networkRepository: SmartMedRepository,
-    private val readingDao: ReadingDao
+    private val readingDao: ReadingDao? = null
 ) : SmartMedRepository {
 
     override suspend fun login(username: String, password: String) {
@@ -29,15 +29,19 @@ class OfflineFirstSmartMedRepository(
     override suspend fun getReadings(): List<Reading> {
         return try {
             val networkReadings = networkRepository.getReadings()
-            if (networkReadings.isNotEmpty()) {
-                Log.d(TAG, "Caching ${networkReadings.size} readings into Room database")
-                readingDao.insertAll(networkReadings.map { it.toEntity() })
+            if (networkReadings.isNotEmpty() && readingDao != null) {
+                try {
+                    Log.d(TAG, "Caching ${networkReadings.size} readings into Room database")
+                    readingDao.insertAll(networkReadings.map { it.toEntity() })
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to cache readings into Room", e)
+                }
             }
             networkReadings
         } catch (e: Exception) {
             Log.w(TAG, "Network request failed. Fetching cached readings from Room database", e)
-            val cachedEntities = readingDao.getReadingsList()
-            if (cachedEntities.isNotEmpty()) {
+            val cachedEntities = try { readingDao?.getReadingsList() } catch (ex: Exception) { null }
+            if (!cachedEntities.isNullOrEmpty()) {
                 Log.d(TAG, "Loaded ${cachedEntities.size} cached readings from Room database")
                 cachedEntities.map { it.toReading() }
             } else {

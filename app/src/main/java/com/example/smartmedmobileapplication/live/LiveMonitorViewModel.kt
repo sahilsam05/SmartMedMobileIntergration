@@ -1,5 +1,6 @@
 package com.example.smartmedmobileapplication.live
 
+import android.app.Application
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -13,12 +14,15 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.smartmedmobileapplication.R
 import com.example.smartmedmobileapplication.SmartMedApplication
+import com.example.smartmedmobileapplication.data.FakeSmartMedRepository
 import com.example.smartmedmobileapplication.data.SmartMedRepository
 import com.example.smartmedmobileapplication.data.UserPreferencesRepository
 import com.example.smartmedmobileapplication.model.Alert
 import com.example.smartmedmobileapplication.model.Reading
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
@@ -58,7 +62,7 @@ sealed interface MonitorUiState {
 class LiveMonitorViewModel(
     private val networkRepository: SmartMedRepository,
     private val demoRepository: SmartMedRepository,
-    val userPreferencesRepository: UserPreferencesRepository
+    val userPreferencesRepository: UserPreferencesRepository? = null
 ) : ViewModel() {
 
     var loginUiState by mutableStateOf(LoginUiState())
@@ -67,11 +71,12 @@ class LiveMonitorViewModel(
     var monitorUiState: MonitorUiState by mutableStateOf(MonitorUiState.Loading)
         private set
 
-    val isFahrenheit = userPreferencesRepository.isFahrenheit
+    val isFahrenheit: Flow<Boolean> =
+        userPreferencesRepository?.isFahrenheit ?: flowOf(false)
 
     fun toggleTemperatureUnit(useFahrenheit: Boolean) {
         viewModelScope.launch {
-            userPreferencesRepository.setTemperatureUnit(useFahrenheit)
+            userPreferencesRepository?.setTemperatureUnit(useFahrenheit)
         }
     }
 
@@ -192,12 +197,28 @@ class LiveMonitorViewModel(
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                val application = (this[APPLICATION_KEY] as SmartMedApplication)
-                LiveMonitorViewModel(
-                    networkRepository = application.container.smartMedRepository,
-                    demoRepository = application.container.demoRepository,
-                    userPreferencesRepository = application.container.userPreferencesRepository
-                )
+                val app = this[APPLICATION_KEY]
+                if (app is SmartMedApplication) {
+                    LiveMonitorViewModel(
+                        networkRepository = app.container.smartMedRepository,
+                        demoRepository = app.container.demoRepository,
+                        userPreferencesRepository = app.container.userPreferencesRepository
+                    )
+                } else {
+                    // Safe fallback for Compose Previews and test environments
+                    val fakeRepo = FakeSmartMedRepository()
+                    val userPrefs = try {
+                        val ctx = app?.applicationContext
+                        if (ctx != null) UserPreferencesRepository(ctx) else null
+                    } catch (e: Exception) {
+                        null
+                    }
+                    LiveMonitorViewModel(
+                        networkRepository = fakeRepo,
+                        demoRepository = fakeRepo,
+                        userPreferencesRepository = userPrefs
+                    )
+                }
             }
         }
     }
